@@ -223,7 +223,7 @@ final class NativePage {
       activate(
           ask,
           () ->
-              new AlertDialog.Builder(m.voiceContext())
+              new AlertDialog.Builder(m.dialogContext())
                   .setTitle(summary.text())
                   .setNegativeButton(android.R.string.cancel, null)
                   .setPositiveButton(android.R.string.ok, (d, w) -> send(e.selectFirst("button")))
@@ -392,7 +392,7 @@ final class NativePage {
       activate(
           pick,
           () ->
-              new AlertDialog.Builder(m.voiceContext())
+              new AlertDialog.Builder(m.dialogContext())
                   .setTitle(caption)
                   .setSingleChoiceItems(
                       labels,
@@ -426,7 +426,7 @@ final class NativePage {
             if (type.equals("date")) {
               LocalDate d = value[0].isEmpty() ? LocalDate.now() : LocalDate.parse(value[0]);
               new DatePickerDialog(
-                      m.voiceContext(),
+                      m.dialogContext(),
                       (v, y, mm, dd) -> {
                         value[0] = LocalDate.of(y, mm + 1, dd).toString();
                         pick.setText(value[0]);
@@ -438,7 +438,7 @@ final class NativePage {
             } else {
               LocalTime t = value[0].isEmpty() ? LocalTime.now() : LocalTime.parse(value[0]);
               new TimePickerDialog(
-                      m.voiceContext(),
+                      m.dialogContext(),
                       (v, h, mm) -> {
                         value[0] = String.format(Locale.ROOT, "%02d:%02d", h, mm);
                         pick.setText(value[0]);

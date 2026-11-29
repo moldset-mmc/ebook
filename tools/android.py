@@ -6,7 +6,6 @@ import os
 import platform
 import shutil
 import subprocess
-import tarfile
 import urllib.request
 import zipfile
 import re
@@ -14,24 +13,8 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 ABIS = {"arm64-v8a": ("aarch64-linux-android", "aarch64-linux-android"), "x86_64": ("x86_64-linux-android", "x86_64-linux-android")}
-WHISPER_VERSION = "1.9.6"
-WHISPER_SHA = "7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445"
-
 def run(*cmd, env=None):
     subprocess.run(list(map(str, cmd)), check=True, env=env)
-
-def whisper_source(build):
-    if os.getenv("WHISPER_SOURCE"):
-        return Path(os.environ["WHISPER_SOURCE"]).resolve()
-    source = build / ("whisper.cpp-" + WHISPER_VERSION)
-    if not source.exists():
-        archive = build / "whisper.tar.gz"
-        urllib.request.urlretrieve("https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v" + WHISPER_VERSION, archive)
-        if hashlib.sha256(archive.read_bytes()).hexdigest() != WHISPER_SHA:
-            raise RuntimeError("whisper.cpp checksum mismatch")
-        with tarfile.open(archive) as t:
-            t.extractall(build, filter="data")
-    return source
 
 def make_vectors(folder):
     namespace = "http://schemas.android.com/apk/res/android"
@@ -73,7 +56,6 @@ def main():
     ndk=Path(os.environ["ANDROID_NDK_HOME"]).resolve()
     host="darwin-x86_64" if platform.system()=="Darwin" else "linux-x86_64"
     llvm=ndk/"toolchains/llvm/prebuilt"/host/"bin"
-    source=whisper_source(build)
     target=Path(os.environ.get("CARGO_TARGET_DIR",build/"rust")).resolve()
     libs={}
     for abi,(triple,cc) in ABIS.items():
@@ -81,15 +63,12 @@ def main():
         env["CARGO_TARGET_DIR"]=str(target)
         env["CARGO_TARGET_"+triple.upper().replace("-","_")+"_LINKER"]=str(llvm/(cc+"30-clang"))
         run("cargo","build","--manifest-path",ROOT/"Cargo.toml","--release","--locked","--lib","--target",triple,env=env)
-        voice=build/"voice"/abi
-        run("cmake","-S",ROOT/"voice","-B",voice,"-G","Ninja","-DCMAKE_BUILD_TYPE=Release","-DWHISPER_SOURCE="+str(source),"-DCMAKE_TOOLCHAIN_FILE="+str(ndk/"build/cmake/android.toolchain.cmake"),"-DANDROID_ABI="+abi,"-DANDROID_PLATFORM=android-30","-DANDROID_STL=c++_static","-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
-        run("cmake","--build",voice,"--target","ebook_voice","-j",os.getenv("JOBS","4"))
-        for name,path in [("libebook.so",target/triple/"release/libebook.so"),("libebook_voice.so",voice/"libebook_voice.so")]:
-            dest=build/"staged"/abi/name
-            dest.parent.mkdir(parents=True,exist_ok=True)
-            shutil.copyfile(path,dest)
-            run(llvm/"llvm-strip","--strip-unneeded",dest)
-            libs["lib/"+abi+"/"+name]=dest
+        name = "libebook.so"
+        dest = build/"staged"/abi/name
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(target/triple/"release"/name,dest)
+        run(llvm/"llvm-strip","--strip-unneeded",dest)
+        libs["lib/"+abi+"/"+name]=dest
     obj=build/"android"
     if obj.exists():shutil.rmtree(obj)
     for name in ["assets","generated","classes","dex"]:(obj/name).mkdir(parents=True,exist_ok=True)

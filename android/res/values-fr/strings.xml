@@ -1,15 +1,3 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources><string name="cancel">Annuler</string>
-  <string name="offline_title">Dictée hors ligne</string>
-  <string name="offline_install_help">Téléchargez une fois le modèle vocal multilingue (%1$s Mo). E-Book détectera ensuite la langue sur votre téléphone. Vos enregistrements restent sur cet appareil.</string>
-  <string name="download_voice">Télécharger le modèle</string>
-  <string name="offline_download_error">Échec du téléchargement. Vérifiez la connexion et l’espace disponible.</string>
-  <string name="offline_mic_error">Autorisez le microphone dans les réglages Android pour dicter.</string>
-  <string name="listening">À votre écoute…</string>
-  <string name="listening_hint">Dites ce que vous devez faire et quand. Faites une pause à la fin.</string>
-  <string name="finish_dictation">Terminé</string>
-  <string name="transcribing">Transcription en cours…</string>
-  <string name="no_speech">La voix est inaudible. Réessayez.</string>
-  <string name="offline_engine_error">Le modèle ne peut pas fonctionner sur cet appareil. Choisissez une langue pour utiliser la dictée Android.</string>
-  <string name="retry">Réessayer</string>
-<string name="restore">Remplacer toutes les notes par cette sauvegarde ?</string></resources>
+<resources>
+  <string name="restore">Remplacer toutes les notes par cette sauvegarde ?</string>
+</resources>

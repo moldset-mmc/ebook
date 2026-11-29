@@ -1,15 +1,3 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources><string name="cancel">Отмена</string>
-  <string name="offline_title">Офлайн-диктовка</string>
-  <string name="offline_install_help">Один раз скачайте речевую модель (%1$s МБ). После этого E-Book определяет язык прямо на телефоне. Записи голоса остаются на устройстве.</string>
-  <string name="download_voice">Скачать модель</string>
-  <string name="offline_download_error">Не удалось скачать модель. Проверьте подключение и свободное место.</string>
-  <string name="offline_mic_error">Для диктовки разрешите доступ к микрофону в настройках Android.</string>
-  <string name="listening">Слушаю…</string>
-  <string name="listening_hint">Скажите, что и когда нужно сделать. В конце сделайте паузу.</string>
-  <string name="finish_dictation">Готово</string>
-  <string name="transcribing">Распознаю речь…</string>
-  <string name="no_speech">Не удалось разобрать речь. Попробуйте ещё раз.</string>
-  <string name="offline_engine_error">Телефон не смог запустить модель. Можно выбрать язык диктовки, чтобы использовать распознавание Android.</string>
-  <string name="retry">Повторить</string>
-<string name="restore">Заменить все записи данными из копии?</string></resources>
+<resources>
+  <string name="restore">Заменить все записи данными из копии?</string>
+</resources>

@@ -3,7 +3,6 @@ package online.evectum.ebook;
 import android.Manifest;
 import android.app.*;
 import android.content.*;
-import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -31,9 +30,8 @@ public final class Main extends Activity {
   static final DateTimeFormatter CLOCK =
       DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT);
   NativePage page;
-  private Voice recorder;
   private JSONObject view = new JSONObject();
-  private String lang = "en", voice = "auto";
+  private String lang = "en", voice = "en";
   private boolean dark;
 
   static JSONObject req(Context c, String op, JSONObject fields, JSONObject view)
@@ -73,7 +71,7 @@ public final class Main extends Activity {
       }
     page = new NativePage(this);
     setContentView(page.root);
-    recorder = new Voice(this);
+    removeLegacyVoiceFiles();
     show("show", new JSONObject());
     if (Build.VERSION.SDK_INT >= 33 && !getPreferences(0).getBoolean("askedNotify", false)) {
       getPreferences(0).edit().putBoolean("askedNotify", true).apply();
@@ -92,10 +90,6 @@ public final class Main extends Activity {
   private void route(String op, JSONObject f) throws Exception {
     switch (op) {
       case "mic":
-        if ("auto".equals(voice)) {
-          recorder.start(0);
-          return;
-        }
         Intent speech =
             new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(
@@ -149,7 +143,7 @@ public final class Main extends Activity {
     }
   }
 
-  Context voiceContext() {
+  Context dialogContext() {
     Configuration conf = new Configuration(getResources().getConfiguration());
     conf.setLocale(Locale.forLanguageTag(lang));
     ContextThemeWrapper themed =
@@ -209,13 +203,6 @@ public final class Main extends Activity {
   }
 
   @Override
-  public void onRequestPermissionsResult(int c, String[] p, int[] g) {
-    super.onRequestPermissionsResult(c, p, g);
-    if (c == Voice.MIC_PERMISSION)
-      recorder.permissionResult(g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED);
-  }
-
-  @Override
   protected void onActivityResult(int code, int status, Intent intent) {
     super.onActivityResult(code, status, intent);
     if (status != RESULT_OK || intent == null) return;
@@ -249,7 +236,7 @@ public final class Main extends Activity {
         }
         final JSONObject fields = new JSONObject().put("backup", raw);
         new AlertDialog.Builder(this)
-            .setTitle(voiceContext().getString(R.string.restore))
+            .setTitle(dialogContext().getString(R.string.restore))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok, (d, w) -> show("restore", fields))
             .show();
@@ -271,15 +258,13 @@ public final class Main extends Activity {
     out.putString("view", view.toString());
   }
 
-  @Override
-  protected void onStop() {
-    super.onStop();
-    if (recorder != null) recorder.background();
-  }
-
-  @Override
-  protected void onDestroy() {
-    if (recorder != null) recorder.destroy();
-    super.onDestroy();
+  // Remove files written by build 1, including interrupted model downloads.
+  private void removeLegacyVoiceFiles() {
+    new File(getNoBackupFilesDir(), "voice-small-ae85e4a935d7.bin").delete();
+    File[] partials = getCacheDir().listFiles(
+        (dir, name) -> name.startsWith("voice-download-") && name.endsWith(".part"));
+    if (partials != null) {
+      for (File partial : partials) partial.delete();
+    }
   }
 }

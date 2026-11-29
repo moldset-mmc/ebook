@@ -34,7 +34,7 @@ impl Default for Prefs {
         let r = Routine::default();
         Self {
             lang: "auto".into(),
-            voice: "auto".into(),
+            voice: String::new(),
             theme: "auto".into(),
             auto_add: true,
             vibrate: true,
@@ -286,7 +286,7 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
             let voice = req.field("voice");
             let theme = req.field("theme");
             if !(locale == "auto" || LANGS.contains(&locale))
-                || !(voice == "auto" || LANGS.contains(&voice))
+                || !LANGS.contains(&voice)
                 || !["auto", "light", "dark"].contains(&theme)
             {
                 return Err("settings".into());
@@ -348,6 +348,9 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
             v.page = "home".into();
         }
         _ => return Err("command".into()),
+    }
+    if !LANGS.contains(&j.prefs.voice.as_str()) {
+        j.prefs.voice = lang(&req.locale).into();
     }
     let language = lang(if j.prefs.lang == "auto" {
         &req.locale

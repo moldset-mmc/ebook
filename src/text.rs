@@ -95,6 +95,14 @@ pub fn tr(lang: &str, key: &str) -> &'static str {
             "Idioma del dictado",
             "Diktiersprache",
         ],
+        "phone_language" => [
+            "Как на телефоне",
+            "Limba telefonului",
+            "Phone language",
+            "Langue du téléphone",
+            "Idioma del teléfono",
+            "Sprache des Telefons",
+        ],
         "auto" => [
             "Автоматически",
             "Automat",

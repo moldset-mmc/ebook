@@ -260,7 +260,11 @@ fn settings(j: &Journal, l: &str) -> String {
     let p = &j.prefs;
     let mut s = format!("<h1>{}</h1><form data-send=prefs>", t("settings"));
     for (k, current) in [("lang", &p.lang), ("voice", &p.voice)] {
-        let mut opts = option("auto", t("auto"), current == "auto");
+        let mut opts = if k == "lang" {
+            option("auto", t("phone_language"), current == "auto")
+        } else {
+            String::new()
+        };
         for (i, tag) in LANGS.iter().enumerate() {
             opts += &option(tag, NAMES[i], current == tag);
         }
