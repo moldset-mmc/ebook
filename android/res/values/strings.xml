@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><string name="cancel">Cancel</string>
+  <string name="offline_title">Offline dictation</string>
+  <string name="offline_install_help">Download the multilingual speech model once (%1$s MB). After that, E-Book detects the language on your phone. Your recordings stay on this device.</string>
+  <string name="download_voice">Download model</string>
+  <string name="offline_download_error">The speech model could not be downloaded. Check your connection and available space.</string>
+  <string name="offline_mic_error">Allow microphone access in Android to dictate.</string>
+  <string name="listening">Listening…</string>
+  <string name="listening_hint">Say what you need to do and when. Pause when finished.</string>
+  <string name="finish_dictation">Done</string>
+  <string name="transcribing">Recognizing speech…</string>
+  <string name="no_speech">No clear speech was detected. Try again.</string>
+  <string name="offline_engine_error">The speech model could not run on this device. You can choose a dictation language to use Android instead.</string>
+  <string name="retry">Try again</string>
+<string name="restore">Restore this backup and replace all entries?</string></resources>

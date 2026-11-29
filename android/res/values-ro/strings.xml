@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><string name="cancel">Anulează</string>
+  <string name="offline_title">Dictare offline</string>
+  <string name="offline_install_help">Descarcă o singură dată modelul vocal multilingv (%1$s MB). Apoi E-Book identifică limba direct pe telefon. Înregistrările vocale rămân pe dispozitiv.</string>
+  <string name="download_voice">Descarcă modelul</string>
+  <string name="offline_download_error">Modelul vocal nu a putut fi descărcat. Verifică conexiunea și spațiul disponibil.</string>
+  <string name="offline_mic_error">Permite accesul la microfon în setările Android pentru a dicta.</string>
+  <string name="listening">Te ascult…</string>
+  <string name="listening_hint">Spune ce ai de făcut și când. La final, fă o pauză.</string>
+  <string name="finish_dictation">Gata</string>
+  <string name="transcribing">Se transcrie…</string>
+  <string name="no_speech">Vocea nu s-a auzit clar. Încearcă din nou.</string>
+  <string name="offline_engine_error">Modelul nu a putut fi pornit. Poți alege o limbă de dictare pentru a folosi recunoașterea Android.</string>
+  <string name="retry">Reîncearcă</string>
+<string name="restore">Înlocuiți toate însemnările cu această copie?</string></resources>

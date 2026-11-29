@@ -117,3 +117,22 @@ fn valid_schedule_only() {
         Some(dt("2026-12-07 07:00"))
     );
 }
+
+#[test]
+fn spoken_clock_words() {
+    for (phrase, title, deadline) in [
+        (
+            "Peluquería el lunes a la una y media de la tarde",
+            "Peluquería",
+            "2026-11-30 13:30",
+        ),
+        (
+            "la lucru ora unsprezece luni",
+            "la lucru",
+            "2026-11-30 11:00",
+        ),
+    ] {
+        let r = parse(phrase, now(), &Routine::default()).unwrap();
+        assert_eq!((r.title, r.due), (title.into(), Some(dt(deadline))));
+    }
+}

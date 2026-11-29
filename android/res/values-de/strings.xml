@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><string name="cancel">Abbrechen</string>
+  <string name="offline_title">Offline-Diktat</string>
+  <string name="offline_install_help">Lade das mehrsprachige Sprachmodell einmal herunter (%1$s MB). Danach erkennt E-Book die Sprache direkt auf deinem Telefon. Sprachaufnahmen bleiben auf dem Gerät.</string>
+  <string name="download_voice">Modell laden</string>
+  <string name="offline_download_error">Das Modell konnte nicht geladen werden. Prüfe die Verbindung und den freien Speicherplatz.</string>
+  <string name="offline_mic_error">Erlaube den Mikrofonzugriff in Android, um zu diktieren.</string>
+  <string name="listening">Ich höre zu…</string>
+  <string name="listening_hint">Sag, was du wann erledigen möchtest. Mach am Ende eine Pause.</string>
+  <string name="finish_dictation">Fertig</string>
+  <string name="transcribing">Sprache wird erkannt…</string>
+  <string name="no_speech">Die Sprache war nicht verständlich. Versuche es erneut.</string>
+  <string name="offline_engine_error">Das Modell lässt sich auf diesem Gerät nicht starten. Wähle eine Sprache aus, um das Android-Diktat zu verwenden.</string>
+  <string name="retry">Erneut versuchen</string>
+<string name="restore">Alle Einträge durch diese Sicherung ersetzen?</string></resources>

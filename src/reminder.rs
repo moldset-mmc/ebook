@@ -151,6 +151,27 @@ static CLOCK: LazyLock<Regex> = LazyLock::new(|| {
 static HOUR: LazyLock<Regex> = LazyLock::new(|| {
     re(r"\b(?:в|к|la ora|ora|la|at|à|a las|um)\s+(\d{1,2})(?:\s*(a\.?m\.?|p\.?m\.?))?(?:\s+Uhr)?\b")
 });
+// Speech services may spell out the hour even when the requested minute is exact.
+const HOURS: [&str; 12] = [
+    "один|час|unu|una|one|une|una|eins|ein",
+    "два|две|două|doi|two|deux|dos|zwei",
+    "три|trei|three|trois|tres|drei",
+    "четыре|patru|four|quatre|cuatro|vier",
+    "пять|cinci|five|cinq|cinco|fünf",
+    "шесть|șase|six|seis|sechs",
+    "семь|șapte|seven|sept|siete|sieben",
+    "восемь|opt|eight|huit|ocho|acht",
+    "девять|nouă|nine|neuf|nueve|neun",
+    "десять|zece|ten|dix|diez|zehn",
+    "одиннадцать|unsprezece|eleven|onze|once|elf",
+    "двенадцать|doisprezece|douăsprezece|twelve|douze|doce|zwölf",
+];
+static SPOKEN_CLOCK: LazyLock<Regex> = LazyLock::new(|| {
+    re(&format!(
+        r"\b(?:в|la ora|ora|at|à|a la|a las|um)\s+({})(?:\s+(?:heures?|uhr))?(?:\s+(с половиной|și jumătate|et demie|y media|thirty|с четвертью|și un sfert|et quart|y cuarto|fifteen))?\b",
+        HOURS.join("|")
+    ))
+});
 static REPEAT: LazyLock<Regex> = LazyLock::new(|| {
     re(
         r"(?i)\b(?:повторяй\s+|повторять\s+|repetă\s+|repeat\s+|répéter\s+|repetir\s+|wiederhole\s+)?(?:каждые|каждую|каждое|каждый|каждую|fiecare|every|chaque|cada|jeden|jede|alle)\s+(?:(\d+)\s+)?(будний день|рабочий день|zi lucrătoare|weekday|jour ouvré|día laborable|werktag|минут[а-я]*|minute[s]?|minut[eo]s?|minuten|час[а-я]*|ore|oră|hours?|heures?|horas?|stunden?|день|дня|дней|zile|zi|days?|jours?|días?|tage?|недел[а-я]*|săptămână|weeks?|semaine|semana|woche|месяц[а-я]*|lună|months?|mois|mes|monate?|год[а-я]*|лет|an|years?|ans?|año|jahre?)\b",
@@ -287,6 +308,20 @@ pub fn parse(text: &str, now: NaiveDateTime, routine: &Routine) -> Result<Remind
                 0,
                 c.get(2).map(|m| m.as_str().to_lowercase()),
             )
+        })
+    });
+    let clock = clock.or_else(|| {
+        take(&mut phrase, &SPOKEN_CLOCK, |c| {
+            let h = index_of(&c[1], &HOURS) as u32 + 1;
+            let extra = c.get(2).map(|m| m.as_str().to_lowercase());
+            let minutes = match extra.as_deref() {
+                None => 0,
+                Some("с четвертью" | "și un sfert" | "et quart" | "y cuarto" | "fifteen") => {
+                    15
+                }
+                _ => 30,
+            };
+            (h, minutes, None)
         })
     });
     let mut minutes = period.as_deref().map(|p| period_time(p, routine));
