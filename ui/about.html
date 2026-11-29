@@ -1,0 +1,17 @@
+<!doctype html><html lang="@LANG@" data-theme="@THEME@"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>@ABOUT@ · E-Book</title>
+<style>
+:root{color-scheme:light;--paper:#faf8f3;--ink:#282723;--secondary:#655f55;--line:#d9d2c7;--card:#fffdf8;--edge:#8b7547;--logo:var(--light-logo);--signature:var(--light-signature)}
+:root[data-theme=dark]{color-scheme:dark;--paper:#1c1d1c;--ink:#f2ece0;--secondary:#bbb5a9;--line:#41423d;--card:#242522;--edge:#c5aa71;--logo:var(--dark-logo);--signature:var(--dark-signature)}
+@media(prefers-color-scheme:dark){:root[data-theme=auto]{color-scheme:dark;--paper:#1c1d1c;--ink:#f2ece0;--secondary:#bbb5a9;--line:#41423d;--card:#242522;--edge:#c5aa71;--logo:var(--dark-logo);--signature:var(--dark-signature)}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}main,header{margin:auto;max-width:38rem;padding-inline:clamp(1.4rem,6vw,3rem)}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.5rem;border-bottom:1px solid var(--line)}
+header span{font:italic 1.65rem Georgia,serif}a{color:inherit;text-decoration-color:var(--edge);text-underline-offset:.27em}a:focus-visible{outline:2px solid var(--edge);outline-offset:4px}
+header a{display:grid;align-items:center;min-height:48px;padding:4px 0}i.logo{display:block;width:6.6rem;aspect-ratio:1445/335;background:var(--logo) left center / contain no-repeat}
+main{padding-block:clamp(2.5rem,8vh,5rem)}h1{font:normal clamp(2.25rem,9vw,3.45rem)/1.12 Georgia,serif;letter-spacing:-.035em;margin:0 0 2.2rem}
+section{padding:clamp(1.4rem,6vw,2.5rem);background:var(--card);border:1px solid var(--line);border-radius:1.15rem}.caption,dt{color:var(--secondary);font-size:.94rem}.caption{margin:0}
+a.signature{display:block;width:min(90%,18rem);margin:1.55rem 0 1rem;aspect-ratio:1445/335;background:var(--signature) left center / contain no-repeat}
+dl{margin:1.7rem 0 0}dl div{display:flex;gap:1rem;align-items:center;justify-content:space-between;padding:1rem 0;border-top:1px solid var(--line);flex-wrap:wrap}dd{margin:0}dd a{display:inline-block;padding-block:.35rem}
+@media(forced-colors:active){.sr{position:static!important;width:auto!important;height:auto!important;clip-path:none!important}.logo{display:none!important}.signature{height:auto!important}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style></head><body><header><span>E-Book</span><a href="@HOME@" aria-label="@SITE@ · EVECTUM"><i class="logo" aria-hidden="true"></i><b class="sr">EVECTUM</b></a></header>
+<main><h1>@ABOUT@</h1><section aria-labelledby="publisher"><p id="publisher" class="caption">@PUBLISHER@</p><a class="signature" href="@HOME@" aria-label="EVECTUM · @SITE@"><b class="sr">EVECTUM</b></a><dl><div><dt>@VERSION_LABEL@ E-Book</dt><dd>@VERSION@</dd></div><div><dt>@SITE@</dt><dd><a href="@HOME@">evectum.online</a></dd></div></dl></section></main></body></html>
