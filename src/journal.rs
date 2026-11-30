@@ -1,5 +1,5 @@
 use crate::reminder::{self, Repeat, Routine};
-use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime};
+use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime, Timelike};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -13,7 +13,7 @@ pub struct Entry {
     pub repeat: Option<Repeat>,
     pub done: bool,
     pub color: u8,
-    pub spoken: bool,
+    pub spoken: Option<bool>,
     pub original: String,
     pub fired: Option<NaiveDateTime>,
 }
@@ -25,7 +25,7 @@ pub struct Prefs {
     pub theme: String,
     pub auto_add: bool,
     pub vibrate: bool,
-    pub sound: bool,
+    pub melody: String,
     pub speak: bool,
     pub times: [NaiveTime; 4],
 }
@@ -38,7 +38,7 @@ impl Default for Prefs {
             theme: "auto".into(),
             auto_add: true,
             vibrate: true,
-            sound: true,
+            melody: String::new(),
             speak: false,
             times: [r.morning, r.noon, r.evening, r.night],
         }
@@ -46,6 +46,8 @@ impl Default for Prefs {
 }
 #[derive(Serialize, Deserialize, Default)]
 pub struct Journal {
+    #[serde(default)]
+    pub audio_revision: u8,
     pub next_id: u32,
     pub entries: Vec<Entry>,
     pub prefs: Prefs,
@@ -90,6 +92,13 @@ pub fn fmt_date(d: NaiveDate) -> String {
 pub fn fmt_time(d: NaiveDateTime) -> String {
     d.format("%Y-%m-%dT%H:%M").to_string()
 }
+fn alarm_time(due: NaiveDateTime) -> String {
+    if due.second() == 0 && due.nanosecond() == 0 {
+        fmt_time(due)
+    } else {
+        due.format("%Y-%m-%dT%H:%M:%S%.f").to_string()
+    }
+}
 fn date(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
 }
@@ -109,6 +118,7 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
     let selected = date(&v.day).unwrap_or(req.now.date());
     v.day = fmt_date(selected);
     let before = serde_json::to_string(&j).map_err(|_| "data")?;
+    migrate_audio(&mut j);
     let mut signal = Value::Null;
     let mut feedback = "";
     let mut draft = None;
@@ -166,7 +176,7 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
                         repeat: r.repeat,
                         done: false,
                         color: 0,
-                        spoken: j.prefs.speak,
+                        spoken: None,
                         original: v.draft.clone(),
                         fired: None,
                     };
@@ -231,7 +241,8 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
                 repeat,
                 done: req.field("done") == "on",
                 color: req.field("color").parse::<u8>().unwrap_or(0).min(6),
-                spoken: req.field("spoken") == "on",
+                spoken: Some(req.field("spoken") == "on")
+                    .filter(|value| *value != j.prefs.speak),
                 original: old
                     .map(|e| e.original.clone())
                     .unwrap_or_else(|| v.draft.clone()),
@@ -302,10 +313,14 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
                 auto_add: req.field("auto_add") == "on",
                 speak: req.field("speak") == "on",
                 vibrate: req.field("vibrate") == "on",
-                sound: req.field("sound") == "on",
+                melody: j.prefs.melody,
                 times,
             };
-            feedback = "saved";
+        }
+        "melody" => {
+            let uri = req.field("uri");
+            if !uri.is_empty() && !uri.starts_with("content://") { return Err("melody".into()); }
+            j.prefs.melody = uri.into();
         }
         "fire" => {
             let id = req.field("id").parse::<u32>().map_err(|_| "id")?;
@@ -315,8 +330,8 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
                 .find(|e| e.id == id && !e.done && e.due.is_some() && e.due != e.fired)
             {
                 let due = e.due.unwrap();
-                if due <= req.now && req.field("due") == fmt_time(due) {
-                    signal = json!({"id":id,"title":e.title,"spoken":e.spoken,"sound":j.prefs.sound,"vibrate":j.prefs.vibrate});
+                if due <= req.now && req.field("due") == alarm_time(due) {
+                    signal = json!({"id":id,"title":e.title,"spoken":e.spoken.unwrap_or(j.prefs.speak),"melody":j.prefs.melody,"vibrate":j.prefs.vibrate});
                     e.fired = Some(due);
                     if let Some(r) = e.repeat {
                         let mut n = r.advance(due);
@@ -342,6 +357,7 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
                 return Err("data".into());
             }
             j = b;
+            migrate_audio(&mut j);
             j.next_id = j
                 .next_id
                 .max(j.entries.iter().map(|e| e.id).max().unwrap_or(0));
@@ -366,7 +382,7 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
         .entries
         .iter()
         .filter(|e| !e.done && e.due.is_some() && e.due != e.fired)
-        .map(|e| json!({"id":e.id,"due":fmt_time(e.due.unwrap())}))
+        .map(|e| json!({"id":e.id,"due":alarm_time(e.due.unwrap())}))
         .collect::<Vec<_>>();
     let saved = serde_json::to_string(&j).map_err(|_| "data")?;
     let html = if req.op == "fire" {
@@ -375,8 +391,18 @@ pub fn command(raw: &str, req: Request) -> Result<Value, String> {
         crate::screen::render(&j, &v, language, dark, req.now, draft.as_ref(), feedback)
     };
     Ok(
-        json!({"html":html,"view":v,"state":if before!=saved{Some(saved)}else{None},"alarms":alarms,"signal":signal,"lang":language,"voice":j.prefs.voice,"dark":dark}),
+        json!({"html":html,"view":v,"state":if before!=saved{Some(saved)}else{None},"alarms":alarms,"signal":signal,"lang":language,"voice":j.prefs.voice,"prefs":j.prefs,"dark":dark}),
     )
+}
+fn migrate_audio(j: &mut Journal) {
+    if j.audio_revision == 0 {
+        for entry in &mut j.entries {
+            if entry.spoken == Some(j.prefs.speak) {
+                entry.spoken = None;
+            }
+        }
+        j.audio_revision = 1;
+    }
 }
 fn add(j: &mut Journal, mut e: Entry) -> Result<(), String> {
     j.next_id = j.next_id.checked_add(1).ok_or("limit")?;

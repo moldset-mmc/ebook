@@ -228,7 +228,7 @@ fn editor(j: &Journal, v: &View, l: &str, draft: Option<&Entry>) -> String {
             .collect::<String>(),
     );
     s += &check("done", t("done"), e.is_some_and(|e| e.done));
-    s += &check("spoken", t("speak"), e.map_or(j.prefs.speak, |e| e.spoken));
+    s += &check("spoken", t("speak"), e.and_then(|e| e.spoken).unwrap_or(j.prefs.speak));
     write!(
         s,
         "<button class=primary type=submit>{}</button></form>",
@@ -258,68 +258,36 @@ fn editor(j: &Journal, v: &View, l: &str, draft: Option<&Entry>) -> String {
 fn settings(j: &Journal, l: &str) -> String {
     let t = |k: &str| tr(l, k);
     let p = &j.prefs;
-    let mut s = format!("<h1>{}</h1><form data-send=prefs>", t("settings"));
+    let mut s = format!("<section class=settings data-back=\"{}\"><h1>{}</h1><form data-send=prefs>", t("home"), t("settings"));
+    let section = |key: &str| format!("<h2>{}</h2>", t(key));
+    s += &section("appearance");
+    s += &select("theme", t("theme"), &["light", "auto", "dark"].iter()
+        .map(|k| option(k, t(if *k == "auto" { "system" } else { k }), p.theme == *k))
+        .collect::<String>());
+    s += &section("languages");
     for (k, current) in [("lang", &p.lang), ("voice", &p.voice)] {
-        let mut opts = if k == "lang" {
-            option("auto", t("phone_language"), current == "auto")
-        } else {
-            String::new()
-        };
-        for (i, tag) in LANGS.iter().enumerate() {
-            opts += &option(tag, NAMES[i], current == tag);
-        }
+        let mut opts = if k == "lang" { option("auto", t("phone_language"), current == "auto") } else { String::new() };
+        for (i, tag) in LANGS.iter().enumerate() { opts += &option(tag, NAMES[i], current == tag); }
         s += &select(k, t(k), &opts);
     }
-    s += &select(
-        "theme",
-        t("theme"),
-        &["auto", "light", "dark"]
-            .iter()
-            .map(|k| option(k, t(k), p.theme == *k))
-            .collect::<String>(),
-    );
-    for (k, v) in [
-        ("auto_add", p.auto_add),
-        ("speak", p.speak),
-        ("sound", p.sound),
-        ("vibrate", p.vibrate),
-    ] {
-        s += &check(k, t(k), v);
-    }
-    write!(
-        s,
-        "<fieldset><legend>{}</legend><div class=row>",
-        t("routine")
-    )
-    .unwrap();
+    s += &section("reminders");
+    s += &button("picktone",t("melody"), &format!(r#"data-default="{}""#, t("system_tone")));
+    s += &check("speak",t("speak_after"),p.speak);
+    s += &check("vibrate",t("vibrate"),p.vibrate);
+    s += &button("listen",t("try_alarm"), &format!(r#"data-sample="{}""#,t("sample")));
+    s += &button("alerts",t("alerts"),"");
+    s += &button("exact",t("exact"),"");
+    s += &section("routine");
     for (i, time) in p.times.iter().enumerate() {
         let k = format!("t{i}");
-        s += &field(
-            &k,
-            t(&k),
-            "time",
-            &time.format("%H:%M").to_string(),
-            "required",
-        );
+        s += &field(&k, t(&k), "time", &time.format("%H:%M").to_string(), "required");
     }
-    write!(
-        s,
-        "</div></fieldset><button class=primary>{}</button></form><div class=actions>",
-        t("save")
-    )
-    .unwrap();
-    for k in ["alerts", "exact", "backup", "restore", "about"] {
-        s += &button(
-            k,
-            if k == "about" {
-                publisher::labels(l).about
-            } else {
-                t(k)
-            },
-            "class=soft",
-        );
+    s += &section("entries_data");
+    s += &check("auto_add",t("auto_add"),p.auto_add);
+    for k in ["backup","restore","about"] {
+        s += &button(k,if k == "about" { publisher::labels(l).about } else {t(k)},"");
     }
-    s += "</div>";
+    s += "</form></section>";
     s
 }
 pub fn render(

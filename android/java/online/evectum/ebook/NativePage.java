@@ -22,12 +22,15 @@ final class NativePage {
   final Map<String, Supplier<String>> fields = new LinkedHashMap<>();
   final Map<String, Runnable> clear = new HashMap<>();
   final Typeface script;
+  ScrollView scroll;
+  boolean inSettings;
   boolean night;
   int ink, muted, paper, surface, wash, accent, line;
 
   NativePage(Main activity) {
     m = activity;
     root = column();
+    root.setForceDarkAllowed(false);
     script = Typeface.createFromAsset(m.getAssets(), "script.ttf");
     root.setOnApplyWindowInsetsListener(
         (v, insets) -> {
@@ -147,20 +150,23 @@ final class NativePage {
   }
 
   void render(String html, boolean dark) {
+    int oldOffset = inSettings && scroll != null ? scroll.getScrollY() : 0;
     night = dark;
-    ink = color(dark ? "#f0ece3" : "#292620");
-    muted = color(dark ? "#b9b3a5" : "#70695e");
-    paper = color(dark ? "#1d1d1a" : "#faf8f3");
-    surface = color(dark ? "#252520" : "#fffdfa");
-    wash = color(dark ? "#36342e" : "#eee8dc");
-    accent = color(dark ? "#e4d2a8" : "#594c35");
-    line = color(dark ? "#43423a" : "#ded8cc");
+    ink = color(dark ? "#F3F2E8" : "#232922");
+    muted = color(dark ? "#B9C0AE" : "#596453");
+    paper = color(dark ? "#191C19" : "#F6F5EF");
+    surface = color(dark ? "#242923" : "#FFFDF7");
+    wash = color(dark ? "#344033" : "#E6EBDF");
+    accent = color(dark ? "#CAD5B4" : "#41563D");
+    line = color(dark ? "#3E463B" : "#D9DED2");
     fields.clear();
     clear.clear();
     root.removeAllViews();
     root.setBackgroundColor(paper);
     Document doc = Jsoup.parse(html);
+    inSettings = doc.selectFirst("section.settings") != null;
     LinearLayout header = row();
+    if (inSettings) { ImageView back=icon("back",ink); back.setContentDescription(ebookBack(doc)); pad(back,9,9); activate(back, () -> m.action("home",new JSONObject())); header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48))); }
     pad(header, 20, 3);
     TextView name = text("E-Book", 25, ink);
     name.setTypeface(Typeface.SERIF, Typeface.ITALIC);
@@ -171,7 +177,8 @@ final class NativePage {
     header.addView(logo(false), new LinearLayout.LayoutParams(dp(104), dp(46)));
     root.addView(header);
     divider(root);
-    ScrollView scroll = new ScrollView(m);
+    scroll = new ScrollView(m);
+    scroll.setVerticalScrollBarEnabled(false);
     LinearLayout content = column();
     content.setFocusableInTouchMode(true);
     pad(content, 18, 14);
@@ -180,17 +187,51 @@ final class NativePage {
     Element main = doc.selectFirst("main");
     if (main != null) for (Element e : main.children()) node(content, e);
     Element nav = doc.selectFirst("nav");
-    if (nav != null) {
+    if(inSettings && oldOffset > 0) { ScrollView current=scroll; current.post(() -> current.scrollTo(0,oldOffset)); }
+    if (nav != null && !inSettings) {
       divider(root);
       LinearLayout bar = row();
       pad(bar, 5, 6);
-      for (Element e : nav.children()) node(bar, e);
+      for (Element e : nav.children()) {
+        String op = e.attr("data-op");
+        ImageView b=icon(op,e.hasClass("mic")?paper:ink);
+        pad(b,12,12);
+        b.setContentDescription(e.hasAttr("aria-label")?e.attr("aria-label"):e.text());
+        if (op.equals("mic")) b.setBackground(bg(accent,18,false));
+        activate(b, () -> send(e));
+        bar.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));
+      }
       root.addView(bar);
     }
   }
 
+  String ebookBack(Document doc) {
+    return doc.selectFirst("section.settings").attr("data-back");
+  }
+
+  ImageView icon(String name,int tint) {
+    int id;
+    switch(name) {
+      case "all": id=R.drawable.ic_list;break;
+      case "settings": id=R.drawable.ic_settings;break;
+      case "edit": id=R.drawable.ic_add;break;
+      case "capture": id=R.drawable.ic_write;break;
+      case "mic": id=R.drawable.microphone;break;
+      case "back": id=R.drawable.ic_back;break;
+      case "time": id=R.drawable.ic_time;break;
+      case "play": id=R.drawable.ic_play;break;
+      default: id=R.drawable.ic_next;
+    }
+    ImageView v=new ImageView(m);
+    v.setImageResource(id);
+    v.setColorFilter(tint);
+    v.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    return v;
+  }
+
   void node(LinearLayout p, Element e) {
     String tag = e.tagName();
+    if (e.hasClass("settings")) { new SettingsPage(this).render(p,e); return; }
     if (e.hasClass("grid")) {
       calendar(p, e);
       return;

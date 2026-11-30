@@ -6,6 +6,8 @@ import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
 import android.os.*;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
@@ -33,6 +35,9 @@ public final class Main extends Activity {
   private JSONObject view = new JSONObject();
   private String lang = "en", voice = "en";
   private boolean dark;
+  private JSONObject prefs = new JSONObject();
+  private ReminderAudio sample;
+  private static final int PICK_TONE=15;
 
   static JSONObject req(Context c, String op, JSONObject fields, JSONObject view)
       throws JSONException {
@@ -71,6 +76,7 @@ public final class Main extends Activity {
       }
     page = new NativePage(this);
     setContentView(page.root);
+    getWindow().getDecorView().setForceDarkAllowed(false);
     removeLegacyVoiceFiles();
     show("show", new JSONObject());
     if (Build.VERSION.SDK_INT >= 33 && !getPreferences(0).getBoolean("askedNotify", false)) {
@@ -102,6 +108,22 @@ public final class Main extends Activity {
         } catch (ActivityNotFoundException e) {
           show("capture", new JSONObject());
         }
+        return;
+      case "picktone":
+        String saved = prefs.optString("melody");
+        Uri standard=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        Intent pick=new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,standard)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,saved.isEmpty()?standard:Uri.parse(saved));
+        startActivityForResult(pick,PICK_TONE);
+        return;
+      case "listen":
+        if(sample!=null) sample.finish();
+        sample=new ReminderAudio(this,f.getString("sample"),lang,prefs.optBoolean("speak"),()->sample=null);
+        sample.start(prefs.optString("melody"));
         return;
       case "exact":
         if (Build.VERSION.SDK_INT >= 31)
@@ -143,8 +165,30 @@ public final class Main extends Activity {
     }
   }
 
+  void setPreference(String key,String value) {
+    try {
+      JSONObject all=new JSONObject();
+      for(String k: new String[]{"lang","voice","theme"})all.put(k,prefs.getString(k));
+      for(String k: new String[]{"vibrate","speak","auto_add"})all.put(k,prefs.getBoolean(k)?"on":"");
+      JSONArray times=prefs.getJSONArray("times");
+      for(int i=0;i<4;i++)all.put("t"+i,times.getString(i).substring(0,5));
+      all.put(key,value);
+      show("prefs",all);
+    } catch(JSONException bad){error();}
+  }
+  String toneTitle(String fallback) {
+    String uri=prefs.optString("melody");
+    if(uri.isEmpty())return fallback;
+    try {
+      Ringtone r=RingtoneManager.getRingtone(this,Uri.parse(uri));
+      return r==null?fallback:r.getTitle(this);
+    } catch(RuntimeException e){return fallback;}
+  }
+  @Override public void onStop(){if(sample!=null)sample.finish();super.onStop();}
+
   Context dialogContext() {
     Configuration conf = new Configuration(getResources().getConfiguration());
+    conf.uiMode=(conf.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | (dark?Configuration.UI_MODE_NIGHT_YES:Configuration.UI_MODE_NIGHT_NO);
     conf.setLocale(Locale.forLanguageTag(lang));
     ContextThemeWrapper themed =
         new ContextThemeWrapper(
@@ -171,7 +215,8 @@ public final class Main extends Activity {
       lang = result.getString("lang");
       voice = result.getString("voice");
       dark = result.getBoolean("dark");
-      int bg = Color.parseColor(dark ? "#1d1d1a" : "#faf8f3");
+      prefs = result.getJSONObject("prefs");
+      int bg = Color.parseColor(dark ? "#191C19" : "#F6F5EF");
       page.root.setBackgroundColor(bg);
       getWindow().setStatusBarColor(bg);
       getWindow().setNavigationBarColor(bg);
@@ -212,6 +257,11 @@ public final class Main extends Activity {
         if (words != null && !words.isEmpty()) receive(words.get(0));
         return;
       }
+      if(code==PICK_TONE){
+        Uri choice=intent.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+        if(choice!=null)show("melody",new JSONObject().put("uri",RingtoneManager.isDefault(choice)?"":choice.toString()));
+        return;
+      }
       Uri uri = intent.getData();
       if (uri == null) return;
       if (code == EXPORT) {
@@ -235,7 +285,7 @@ public final class Main extends Activity {
           raw = bytes.toString("UTF-8");
         }
         final JSONObject fields = new JSONObject().put("backup", raw);
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(dialogContext())
             .setTitle(dialogContext().getString(R.string.restore))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok, (d, w) -> show("restore", fields))

@@ -6,7 +6,10 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
-import android.speech.tts.*;
+import android.os.Handler;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.os.PersistableBundle;
 import java.time.*;
 import java.util.*;
 import org.json.*;
@@ -69,20 +72,15 @@ public final class Alarms extends BroadcastReceiver {
       JSONObject s = result.getJSONObject("signal");
       String title = s.getString("title");
       int id = s.getInt("id");
-      boolean sound = s.getBoolean("sound"), vibrate = s.getBoolean("vibrate");
+      boolean vibrate = s.getBoolean("vibrate");
       NotificationManager nm = c.getSystemService(NotificationManager.class);
-      String channel = "reminders-" + (sound ? "s" : "q") + (vibrate ? "v" : "n");
-      NotificationChannel ch =
-          new NotificationChannel(channel, "E-Book", NotificationManager.IMPORTANCE_HIGH);
-      if (!sound) ch.setSound(null, null);
+      String channel = vibrate ? "alarm-visible-v3" : "alarm-visible-quiet-v3";
+      NotificationChannel ch = new NotificationChannel(channel,"E-Book",NotificationManager.IMPORTANCE_HIGH);
+      // The playback sequence owns the tone. A channel tone here would play twice.
+      ch.setSound(null,null);
       ch.enableVibration(vibrate);
       nm.createNotificationChannel(ch);
-      PendingIntent open =
-          PendingIntent.getActivity(
-              c,
-              id,
-              new Intent(c, Main.class),
-              PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+      PendingIntent open = open(c,id);
       if (Build.VERSION.SDK_INT < 33
           || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
               == PackageManager.PERMISSION_GRANTED)
@@ -95,51 +93,44 @@ public final class Alarms extends BroadcastReceiver {
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build());
-      if (s.optBoolean("spoken")) speak(c, title, result.getString("lang"));
+      String voice=result.getString("voice");
+      Intent play=new Intent(c,PlaybackService.class).putExtra("title",title)
+          .putExtra("voice",voice).putExtra("spoken",s.getBoolean("spoken"))
+          .putExtra("melody",s.getString("melody"));
+      try {
+        c.startForegroundService(play);
+      } catch(IllegalStateException | SecurityException restricted) {
+        // Inexact alarms on some Android versions do not get a foreground-service exemption.
+        PendingResult pending=goAsync();
+        boolean spoken = s.getBoolean("spoken");
+        ReminderAudio shortAlarm = new ReminderAudio(c, title, voice, false, () -> {
+          try {
+            if (spoken) scheduleReading(c, id, title, voice);
+          } finally {
+            pending.finish();
+          }
+        });
+        shortAlarm.start(s.getString("melody"));
+        new Handler(c.getMainLooper()).postDelayed(shortAlarm::finish,8500);
+      }
     } catch (Exception e) {
       android.util.Log.e("E-Book", "Reminder delivery failed", e);
     }
   }
-
-  private void speak(Context c, String text, String language) {
-    PendingResult pending = goAsync();
-    android.os.Handler handler = new android.os.Handler(c.getMainLooper());
-    final TextToSpeech[] tts = new TextToSpeech[1];
-    java.util.concurrent.atomic.AtomicBoolean done =
-        new java.util.concurrent.atomic.AtomicBoolean();
-    Runnable stop =
-        () -> {
-          if (done.compareAndSet(false, true)) {
-            if (tts[0] != null) tts[0].shutdown();
-            pending.finish();
-          }
-        };
-    tts[0] =
-        new TextToSpeech(
-            c,
-            status ->
-                handler.post(
-                    () -> {
-                      if (done.get() || tts[0] == null) return;
-                      if (status != TextToSpeech.SUCCESS) {
-                        stop.run();
-                        return;
-                      }
-                      tts[0].setLanguage(Locale.forLanguageTag(language));
-                      tts[0].setOnUtteranceProgressListener(
-                          new UtteranceProgressListener() {
-                            public void onStart(String s) {}
-
-                            public void onDone(String s) {
-                              handler.post(stop);
-                            }
-
-                            public void onError(String s) {
-                              handler.post(stop);
-                            }
-                          });
-                      tts[0].speak(text, TextToSpeech.QUEUE_FLUSH, null, "ebook");
-                    }));
-    handler.postDelayed(stop, 8500);
+  private static void scheduleReading(Context c, int id, String title, String voice) {
+    PersistableBundle data = new PersistableBundle();
+    data.putString("title", title);
+    data.putString("voice", voice);
+    JobInfo.Builder job = new JobInfo.Builder(id, new ComponentName(c, ReadingJob.class)).setExtras(data);
+    JobScheduler scheduler = c.getSystemService(JobScheduler.class);
+    if (Build.VERSION.SDK_INT >= 31
+        && scheduler.schedule(job.setExpedited(true).build()) == JobScheduler.RESULT_SUCCESS) return;
+    if (Build.VERSION.SDK_INT >= 31) job.setExpedited(false);
+    if (scheduler.schedule(job.setOverrideDeadline(0).build()) != JobScheduler.RESULT_SUCCESS)
+      android.util.Log.w("E-Book", "Android declined deferred speech");
+  }
+  static PendingIntent open(Context c,int id) {
+    return PendingIntent.getActivity(c,id,new Intent(c,Main.class),
+        PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   }
 }

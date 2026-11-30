@@ -102,3 +102,62 @@ fn dictation_is_initialized_once_and_migrates_on_restore() {
     let unsupported = command("", request("zh-CN", "settings", json!({}))).unwrap();
     assert_eq!(unsupported["voice"], "en");
 }
+
+#[test]
+fn reminder_modes_and_old_muted_setting() {
+    let now="2026-11-29T20:00:00";
+    let view=json!({});
+    let original=call("","parse",json!({"phrase":"Звонок завтра в 13:30"}),&view,now);
+    let mut legacy:Value=serde_json::from_str(original["state"].as_str().unwrap()).unwrap();
+    legacy.as_object_mut().unwrap().remove("audio_revision");
+    legacy["prefs"]["sound"]=json!(false);
+    legacy["entries"][0]["spoken"]=json!(false);
+    let mut restored=call("","restore",json!({"backup":legacy.to_string()}),&view,now);
+    for speak in ["","on"] {
+        let prefs=json!({"theme":"light","voice":"ru","lang":"ro","speak":speak,"auto_add":"on","vibrate":"on",
+            "t0":"07:30","t1":"12:30","t2":"19:30","t3":"00:30"});
+        let changed=call(restored["state"].as_str().unwrap(),"prefs",prefs,&view,now);
+        let next=changed["state"].as_str().unwrap_or(restored["state"].as_str().unwrap());
+        let result=call(next,"fire",json!({"id":"1","due":"2026-11-30T13:30"}),&view,"2026-11-30T13:30:01");
+        assert!(result["signal"].is_object());
+        assert_eq!(result["signal"]["spoken"],speak=="on");
+        assert_eq!(result["signal"]["melody"],"");
+        assert_eq!(result["signal"]["vibrate"],true);
+        if changed["state"].is_string(){restored=changed;}
+    }
+}
+
+#[test]
+fn editor_filters_repeats_postponement_backup_and_removal() {
+    let now="2026-11-29T20:00:00";
+    let blank=json!({});
+    let entry=call("","save",json!({"title":"Test","notes":"Address","date":"2026-11-30","time":"13:30",
+        "color":"4","count":"1","repeat":"Days","spoken":"on"}),&blank,now);
+    let raw=entry["state"].as_str().unwrap();
+    let filtered=call(raw,"filter",json!({"color":"4"}),&json!({"page":"all"}),now);
+    assert!(filtered["html"].as_str().unwrap().contains("<strong><i"));
+    let postponed=call(raw,"postpone",json!({"minutes":"15"}),&json!({"id":1}),now);
+    assert_eq!(postponed["alarms"][0]["due"],"2026-11-30T13:45");
+    let res=call(postponed["state"].as_str().unwrap(),"fire",json!({"id":"1","due":"2026-11-30T13:45"}),&blank,"2026-11-30T13:45:03");
+    assert_eq!(res["signal"]["spoken"],true);
+    assert_eq!(res["alarms"][0]["due"],"2026-12-01T13:45");
+    let imported=call("","restore",json!({"backup":res["state"]}),&blank,now);
+    assert_eq!(imported["state"],res["state"]);
+    let deleted=call(imported["state"].as_str().unwrap(),"delete",json!({}),&json!({"id":1}),now);
+    assert_eq!(deleted["alarms"],json!([]));
+}
+
+#[test]
+fn overdue_snooze_delivers_at_the_scheduled_second() {
+    let now = "2026-11-29T16:20:43";
+    let item = call("", "parse", json!({"phrase":"Звонок завтра в 10:00"}), &json!({}), now);
+    let tomorrow = "2026-11-30T12:40:23";
+    let later = call(item["state"].as_str().unwrap(), "postpone", json!({"minutes":"15"}),
+                     &json!({"page":"edit","id":1}), tomorrow);
+    let alarm = &later["alarms"][0];
+    assert_eq!(alarm["due"], "2026-11-30T12:55:23");
+    let state = later["state"].as_str().unwrap();
+    let args = json!({"id":"1","due":alarm["due"]});
+    assert!(call(state, "fire", args.clone(), &json!({}), "2026-11-30T12:55:00")["signal"].is_null());
+    assert_eq!(call(state, "fire", args, &json!({}), "2026-11-30T12:55:23")["signal"]["title"], "Звонок");
+}

@@ -47,6 +47,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--build",type=Path,default=ROOT/"build")
     parser.add_argument("--out",type=Path,default=ROOT/"dist")
+    parser.add_argument("--preview", action="store_true", help="Build a side-by-side test installation")
     args=parser.parse_args()
     build=args.build.resolve()
     build.mkdir(parents=True,exist_ok=True)
@@ -80,7 +81,21 @@ def main():
     make_vectors(obj/"res/drawable")
     parser_jar=layout_parser(build)
     run(bt/"aapt2","compile","--dir",obj/"res","-o",obj/"resources.zip")
-    run(bt/"aapt2","link","-I",jar,"--manifest",ROOT/"android/AndroidManifest.xml","--java",obj/"generated","-A",obj/"assets","-o",obj/"base.apk",obj/"resources.zip")
+    manifest = ROOT/"android/AndroidManifest.xml"
+    package_args = []
+    if args.preview:
+        doc = ET.parse(manifest)
+        app = doc.getroot().find("application")
+        android = "{http://schemas.android.com/apk/res/android}"
+        app.set(android+"label", "E-Book Preview")
+        for element in app:
+            name = element.get(android+"name", "")
+            if name.startswith("."):
+                element.set(android+"name", "online.evectum.ebook"+name)
+        manifest = obj/"preview-manifest.xml"
+        doc.write(manifest, encoding="utf-8", xml_declaration=True)
+        package_args = ["--rename-manifest-package","online.evectum.ebook.preview"]
+    run(bt/"aapt2","link",*package_args,"-I",jar,"--manifest",manifest,"--java",obj/"generated","-A",obj/"assets","-o",obj/"base.apk",obj/"resources.zip")
     sources=sorted((ROOT/"android/java").rglob("*.java"))+sorted((obj/"generated").rglob("*.java"))
     if os.getenv("ECJ_JAR"):
         run("java","-jar",os.environ["ECJ_JAR"],"-1.8","-proc:none","-encoding","UTF-8","-classpath",os.pathsep.join(map(str,[jar,parser_jar])),"-d",obj/"classes",*sources)
@@ -95,7 +110,7 @@ def main():
     run(bt/"zipalign","-f","4",obj/"base.apk",obj/"aligned.apk")
     out=args.out.resolve()
     out.mkdir(parents=True,exist_ok=True)
-    apk=out/"E-Book-0.1.0.apk"
+    apk=out/("E-Book-0.1.0-preview3.apk" if args.preview else "E-Book-0.1.0.apk")
     run(bt/"apksigner","sign","--ks",os.environ["APK_KEYSTORE"],"--ks-key-alias",os.environ["APK_KEY_ALIAS"],"--ks-pass","env:APK_STORE_PASS","--v4-signing-enabled","false","--out",apk,obj/"aligned.apk")
     run(bt/"apksigner","verify","--verbose",apk)
     print(hashlib.sha256(apk.read_bytes()).hexdigest(),apk.name)
